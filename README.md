@@ -1,20 +1,26 @@
 # NL2SQL — Fine-Tuned Text-to-SQL
 
+[![CI](https://github.com/jayahareeswarreddy/nl2sql/actions/workflows/ci.yml/badge.svg)](https://github.com/jayahareeswarreddy/nl2sql/actions/workflows/ci.yml)
+
 Fine-tuning **Qwen2.5-Coder-1.5B** with **QLoRA** to turn an English question
 plus a table schema into a SQL query. Trained on a single free T4 GPU.
+
+**Result:** SQL execution accuracy rose from **66.7% to 71.5%** and exact-match
+from **23.5% to 31.0%** over the base model, from one run of about 30 minutes.
 
 **Links:** [Live demo (Space)](https://huggingface.co/spaces/JayaHareeswarReddy/nl2sql) · [Model (adapter)](https://huggingface.co/JayaHareeswarReddy/nl2sql-qlora) · Dataset: [gretelai/synthetic_text_to_sql](https://huggingface.co/datasets/gretelai/synthetic_text_to_sql)
 
 ## Results
 
-Measured on a held-out test split (base model vs fine-tuned adapter).
+Measured on a held-out test split (base model vs fine-tuned adapter), greedy decoding, one run.
 
 | Model | Exact-match | Execution-match |
 |-------|-------------|-----------------|
 | Qwen2.5-Coder-1.5B (base)     | 23.5% | 66.7% |
 | **+ QLoRA fine-tune (ours)**  | **31.0%** | **71.5%** |
 
-Measured on 200 held-out test examples (165 executable). QLoRA fine-tuning
+Measured on 200 held-out test examples. Execution-match is scored only on the
+165 whose gold query runs in SQLite; the other 35 are excluded. QLoRA fine-tuning
 improved exact-match by **+7.5 points (~32% relative)** and execution accuracy
 by **+4.8 points** — from a single ~30-minute run on a free T4 GPU.
 
@@ -40,19 +46,33 @@ pip install --no-deps trl peft accelerate bitsandbytes datasets
 ```
 
 Set `HF_TOKEN` (a write token) and `HF_USERNAME` at the top of `train.py`, then
-run it. It trains (~30–90 min) and pushes the adapter to your HF Hub repo.
+run it. Training takes roughly 30–90 minutes depending on the GPU you get
+(my run took about 30) and pushes the adapter to your HF Hub repo.
 
 ### 2. Evaluate
 ```bash
 pip install transformers peft accelerate datasets torch
 python eval.py --adapter JayaHareeswarReddy/nl2sql-qlora --n 200
 ```
-Copy the printed numbers into the results table above.
+It prints exact-match and execution-match for the base model and the adapter.
+Unit tests for the scoring logic run with `pytest tests/`.
 
 ### 3. Deploy the demo
 The `space/` folder is a ready Hugging Face Space (Gradio). Create a new Space,
 upload `space/app.py`, `space/requirements.txt`, and `space/README.md`, and set
 `ADAPTER_REPO` in `app.py` to your model repo.
+
+## Limitations
+
+- Trained and tested on synthetic data (`gretelai/synthetic_text_to_sql`), so
+  scores will differ on real-world schemas.
+- Best on single-table and simple multi-column queries; JOIN-heavy queries
+  are out of scope.
+- The test set is small (200 examples, 165 executable) and results come from a
+  single run, so treat differences of a few points as indicative, not exact.
+- Exact-match compares normalised SQL strings, so equivalent queries written
+  differently count as misses. Execution-match is the fairer number.
+- Not for production use against live databases without validation.
 
 ## Repo layout
 ```
@@ -61,6 +81,7 @@ eval.py             # base vs fine-tuned evaluation
 space/app.py        # Gradio demo
 space/requirements.txt
 space/README.md     # Space config + card
+tests/              # scoring-logic tests (run in CI)
 ```
 
 ## License
