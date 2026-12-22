@@ -34,6 +34,22 @@ by **+4.8 points** — from a single ~30-minute run on a free T4 GPU.
 - **Eval:** exact-match (normalized string) and execution-match (run both
   queries against an in-memory SQLite DB and compare result sets).
 
+## Example outputs
+
+Four of the first twelve rows of the evaluation split (seed 3407), run through the
+[live Space](https://huggingface.co/spaces/JayaHareeswarReddy/nl2sql). They were picked to show
+different outcomes, so they are not a random sample. Across all twelve, the model matched the gold
+query's result on 4 of the 7 whose gold query runs in SQLite.
+
+| Question | Generated SQL | Gold SQL | Result |
+|---|---|---|---|
+| What's the total number of properties in each city with inclusive housing policies? | `SELECT city, COUNT(*) FROM properties WHERE inclusive_policy = true GROUP BY city;` | identical | Exact match |
+| What is the total number of financial transactions made by volunteers? | `SELECT COUNT(*) FROM FinancialTransactions;` | `SELECT COUNT(*) as TotalTransactions FROM FinancialTransactions INNER JOIN Volunteers ON FinancialTransactions.VolunteerID = Volunteers.VolunteerID;` | Execution match, but the model skipped the join. It passes only because every transaction in this sample data has a volunteer. |
+| Count the number of suppliers from the United States. | `SELECT COUNT(*) FROM suppliers WHERE location = 'United States';` | `SELECT COUNT(*) FROM suppliers WHERE location = 'California';` | Miss. The question and the data disagree, since the only row is in California. |
+| What is the change in co-ownership cost per property between consecutive rows, ordered by the 'co_ownership' table's ID? | `SELECT id, co_ownership_cost - LAG(co_ownership_cost) OVER (ORDER BY id) as co_ownership_cost_change FROM co_ownership;` | Uses `LAG(...) OVER (PARTITION BY city ORDER BY id)` and returns more columns | Miss. It chose a plausible window function but ignored the per-city partition and the extra output columns. |
+
+The second row is why execution-match can overstate quality on small sample data, which is covered in the limitations below.
+
 ## Reproduce
 
 ### 1. Train (free GPU)
@@ -70,6 +86,8 @@ upload `space/app.py`, `space/requirements.txt`, and `space/README.md`, and set
   are out of scope.
 - The test set is small (200 examples, 165 executable) and results come from a
   single run, so treat differences of a few points as indicative, not exact.
+- Execution-match runs on the few sample rows in each schema, so a query that
+  skips a join or a filter can still match by luck (see the second example above).
 - Exact-match compares normalised SQL strings, so equivalent queries written
   differently count as misses. Execution-match is the fairer number.
 - Not for production use against live databases without validation.
