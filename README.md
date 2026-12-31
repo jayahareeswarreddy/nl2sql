@@ -10,6 +10,8 @@ from **23.5% to 31.0%** over the base model, from one run of about 30 minutes.
 
 **Links:** [Live demo (Space)](https://huggingface.co/spaces/JayaHareeswarReddy/nl2sql) · [Model (adapter)](https://huggingface.co/JayaHareeswarReddy/nl2sql-qlora) · Dataset: [gretelai/synthetic_text_to_sql](https://huggingface.co/datasets/gretelai/synthetic_text_to_sql)
 
+*The demo Space sleeps after 48 hours without visitors. If you see "Starting", give it a minute or two; once awake it answers in a few seconds.*
+
 ## Results
 
 Measured on a held-out test split (base model vs fine-tuned adapter), greedy decoding, one run.
